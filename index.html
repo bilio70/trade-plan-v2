@@ -264,6 +264,8 @@ h1{font-size:15px;font-weight:600;margin-bottom:4px}
 </style>
 </head>
 <body>
+<div id="tlNav" style="display:flex;flex-wrap:wrap;align-items:center;background:#f0efe9;border-radius:12px;padding:9px 16px;margin-bottom:12px;font-size:13px"><b style="color:#999;margin-right:12px">ページ:</b><a href="http://127.0.0.1:8765/" target="_blank" style="color:#8a6d1a;text-decoration:none;margin-right:16px;font-weight:700">🧪 バックテスト</a><a href="http://127.0.0.1:8765/screener" target="_blank" style="color:#8a6d1a;text-decoration:none;margin-right:16px;font-weight:700">🔎 Screener</a><a href="http://127.0.0.1:8765/compass" target="_blank" style="color:#8a6d1a;text-decoration:none;margin-right:16px;font-weight:700">📈 相場トレンド</a></div>
+
 <div id="monthTabs" style="display:none;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
 <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
   <h1 style="font-size:28px;font-weight:900;letter-spacing:0.05em;">70 Trade plan <span id="currentMonth" style="font-size:22px;font-weight:900;color:#1a1a1a;"></span></h1>
@@ -2457,6 +2459,75 @@ function drawChart(bars,marks,cur){
 (function(){const el=document.getElementById('f_endate');if(el&&!el.value)el.value=new Date().toISOString().slice(0,10);})();
 recalc();loadArchivedIds();loadFromSheets();
 loadMonthlyReview();renderPastMonthLinks();
+</script>
+<script>
+/* バックテスト/Screener/相場トレンドからの「計画に追加」受信
+   対応形式: ?addcode= / ?add_code= (+addname, entry, stop, shares) */
+(function(){
+  var q=new URLSearchParams(location.search);
+  var code=q.get('addcode')||q.get('add_code'); if(!code) return;
+  var tries=0;
+  var iv=setInterval(function(){
+    tries++;
+    var el=document.getElementById('f_code');
+    if(!el){ if(tries>40) clearInterval(iv); return; }
+    clearInterval(iv);
+    function set(id,v){var e=document.getElementById(id); if(e&&v!=null&&v!==''){e.value=v; e.dispatchEvent(new Event('input',{bubbles:true}));}}
+    set('f_code',code);
+    var nm=q.get('addname'); if(nm) set('f_name',(code+' '+nm).trim());
+    var en=q.get('entry');
+    if(en){
+      set('f_en',en); set('f_sl',q.get('stop')); set('f_qty',q.get('shares'));
+      if(typeof recalc==='function'){try{recalc();}catch(e){}}
+    } else if(typeof fetchQuote==='function'){
+      try{fetchQuote();}catch(e){}
+    }
+    if(typeof setSyncStatus==='function'){try{setSyncStatus('✓ 連携受信 '+code,'#1a7a4a');}catch(e){}}
+  },250);
+})();
+</script>
+<script>
+/* 指定項目へのジャンプボタン＋各項目に「TOPに戻る」 */
+window.addEventListener('load',function(){
+  setTimeout(function(){
+    var nav=document.getElementById('tlNav'); if(!nav) return;
+    var labels=['未発注','保有株','部分EX','EX一覧','EX分布・月次集計','大損失トレード','月次の振り返り','今月のEX分析'];
+    var alt={'未発注':['未発注','発動待ち','計画'],'保有株':['保有株','保有中','ポジション'],
+             '部分EX':['部分EX'],'EX一覧':['EX一覧','決着','EX済'],
+             'EX分布・月次集計':['EX分布','月次集計'],'大損失トレード':['大損失'],
+             '月次の振り返り':['月次の振り返り','振り返り'],'今月のEX分析':['EX分析','分析']};
+    function findTarget(label){
+      var keys=alt[label]||[label];
+      var cands=document.querySelectorAll('.sec-title,.subsec-title,h1,h2,h3,summary');
+      for(var k=0;k<keys.length;k++){
+        for(var i=0;i<cands.length;i++){
+          if((cands[i].textContent||'').indexOf(keys[k])!==-1) return cands[i];
+        }
+      }
+      return null;
+    }
+    var bar=document.createElement('div');
+    bar.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px';
+    var found=0;
+    labels.forEach(function(label){
+      var t=findTarget(label); if(!t) return; found++;
+      var sec=t.closest('.sec')||t;
+      var b=document.createElement('a');
+      b.textContent=label; b.href='javascript:void(0)';
+      b.style.cssText='background:#fff;border:1px solid #ddd6c2;border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;color:#8a6d1a;text-decoration:none';
+      b.onclick=function(){sec.scrollIntoView({behavior:'smooth'});};
+      bar.appendChild(b);
+      if(!t.querySelector('.tlTopBtn')){
+        var topBtn=document.createElement('a');
+        topBtn.className='tlTopBtn'; topBtn.textContent='↑TOPに戻る'; topBtn.href='javascript:void(0)';
+        topBtn.style.cssText='float:right;font-size:11px;font-weight:700;color:#8a6d1a;text-decoration:none;background:#fff;border:1px solid #ddd6c2;border-radius:999px;padding:2px 10px;margin-left:8px';
+        topBtn.onclick=function(e){e.stopPropagation();window.scrollTo({top:0,behavior:'smooth'});};
+        t.appendChild(topBtn);
+      }
+    });
+    if(found) nav.parentNode.insertBefore(bar, nav.nextSibling);
+  },800);
+});
 </script>
 </body>
 </html>
